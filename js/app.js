@@ -85,7 +85,6 @@ function ensureDetailContainer() {
   const mainEl = document.querySelector('main.container') || document.body;
   detailContainer = document.createElement('section');
   detailContainer.id = 'eventDetailPanel';
-  detailContainer.style.marginTop = '1.5rem';
   mainEl.appendChild(detailContainer);
   return detailContainer;
 }
@@ -102,7 +101,7 @@ function renderClassTable(cls) {
   const metaParts = [genderLabel, koefLabel, `${totalCount} závodníků`].filter(Boolean);
 
   const missingSnapshotBadge = !cls.has_snapshot
-    ? `<span style="background:#ffeef0;color:#cf222e;padding:0.2rem 0.55rem;border-radius:999px;font-size:0.8rem;font-weight:600;">Ranking pro toto datum/pohlaví není k dispozici</span>`
+    ? `<span class="error">Ranking pro toto datum/pohlaví není k dispozici</span>`
     : '';
 
   const rowsHtml = totalCount
@@ -130,11 +129,11 @@ function renderClassTable(cls) {
     `;
 
   return `
-    <div class="class-block" style="margin-top:1.25rem;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.5rem;">
-        <h3 style="margin:0;font-size:1.05rem;">
+    <div class="class-block">
+      <div class="class-head">
+        <h3>
           ${escapeHtml(cls.name || '')}
-          <span style="color:var(--muted);font-weight:400;font-size:0.9rem;">(${metaParts.join(' · ')})</span>
+          <span>(${metaParts.join(' · ')})</span>
         </h3>
         ${missingSnapshotBadge}
       </div>
@@ -143,11 +142,11 @@ function renderClassTable(cls) {
           <thead>
             <tr>
               <th class="col-idx nowrap">#</th>
-              <th class="nowrap">RANK. POŘADÍ</th>
-              <th class="nowrap">REG. Č.</th>
-              <th>JMÉNO</th>
-              <th class="nowrap">BODY</th>
-              <th class="nowrap">KOEF.</th>
+              <th class="nowrap">Pořadí v rankingu</th>
+              <th class="nowrap">Registrace</th>
+              <th>Jméno</th>
+              <th class="nowrap">Body</th>
+              <th class="nowrap">Koef.</th>
             </tr>
           </thead>
           <tbody>
@@ -173,12 +172,12 @@ function renderEventDetail(data) {
 
   const classesHtml = classes.length
     ? classes.map((cls) => renderClassTable(cls)).join('')
-    : '<p style="color:var(--muted);margin:1rem 0 0;">Závod nemá žádné kategorie se započítávaným rankingem.</p>';
+    : '<p class="note">Závod nemá žádné kategorie se započítávaným rankingem.</p>';
 
   panel.innerHTML = `
-    <div style="background:var(--surface);border:1px solid var(--border);border-top:4px solid var(--accent);border-radius:8px;padding:1.25rem;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;">
-        <h2 style="margin:0;font-size:1.3rem;">
+    <div class="detail-panel">
+      <div class="detail-head">
+        <h2>
           ${escapeHtml(ev.name || 'Detail závodu')} (#${escapeHtml(ev.oris_id || '')})
         </h2>
         <button id="closeDetailBtn" type="button" class="detail-btn">
@@ -188,7 +187,7 @@ function renderEventDetail(data) {
 
       ${
         classes.length
-          ? `<div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:1rem;padding-top:0.85rem;border-top:1px solid var(--border);">${classButtonsHtml}</div>`
+          ? `<div class="class-jumps">${classButtonsHtml}</div>`
           : ''
       }
 
@@ -217,7 +216,7 @@ async function openEventDetail(eventId) {
 
   const panel = ensureDetailContainer();
   panel.innerHTML = `
-    <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:1.25rem;color:var(--muted);">
+    <div class="detail-panel note">
       Načítám ranking pro závod #${escapeHtml(id)}...
     </div>
   `;
@@ -232,7 +231,7 @@ async function openEventDetail(eventId) {
     renderEventDetail(data);
   } catch (err) {
     panel.innerHTML = `
-      <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:1.25rem;color:#cf222e;">
+      <div class="detail-panel error">
         Chyba při načítání detailu rankingu: ${escapeHtml(err.message)}
       </div>
     `;
@@ -257,7 +256,7 @@ function renderEvents(events) {
       const rankingLabel = ev.ranking_code || ev.level_code || ev.level_name || '—';
 
       return `
-      <tr data-oris-id="${id}"${cancelledClass} style="cursor:pointer;">
+      <tr data-oris-id="${id}"${cancelledClass}>
         <td class="nowrap">${escapeHtml(ev.event_date)}</td>
         <td class="nowrap">
           <a class="oris-link" href="${orisUrl}" target="_blank" rel="noopener noreferrer">#${id}</a>

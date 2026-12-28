@@ -3,16 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Přehled rankingu závodníků</title>
-  <link rel="stylesheet" href="css/style.css?v=22" />
+  <title>Ranking přihlášených na závody OB</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400..800&amp;display=swap">
+  <link rel="stylesheet" href="css/style.css?v=23" />
 </head>
 <body>
+  <nav class="o-tools" aria-label="Nástroje">
+    <a class="znacka" href="/">O-Tools</a>
+    <a href="/omapy/">Embarga a mapy</a>
+    <a href="/ranking/" aria-current="page">Ranking přihlášených</a>
+    <a href="https://rankst.rouman.eu/">Vývoj rankingu</a>
+    <a class="vpravo" href="https://mapy.rouman.eu/">Mapový archiv</a>
+    <a href="https://www.rouman.eu/">Blog</a>
+  </nav>
   <header class="site-header">
-    <div class="container header-inner">
-      <div>
-        <h1>Přehled rankingu závodníků</h1>
-        <p class="subtitle">Přihlášení na závody OB seřazení podle rankingu</p>
-      </div>
+    <div class="container">
+      <h1>Ranking přihlášených</h1>
+      <p class="subtitle">Přihlášení na závody OB seřazení podle rankingu</p>
     </div>
   </header>
 
@@ -22,7 +30,8 @@
         id="searchInput"
         class="search-input"
         type="search"
-        placeholder="Filtrovat podle názvu, oblasti, sportu..."
+        aria-label="Hledat závod"
+        placeholder="Název, oblast nebo sport"
       />
       <label class="checkbox-label">
         <input id="onlyRankingCheckbox" type="checkbox" checked />
@@ -62,6 +71,6 @@
     </div>
   </main>
 
-  <script type="module" src="js/app.js?v=22"></script>
+  <script type="module" src="js/app.js?v=23"></script>
 </body>
 </html>
