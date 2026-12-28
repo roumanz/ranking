@@ -54,7 +54,7 @@ try {
         return is_array($decoded) ? $decoded : [];
     };
 
-    $normalizeLastDayOfMonth = static function (?string $rawDate): ?string {
+    $normalizeDate = static function (?string $rawDate): ?string {
         $val = trim((string) $rawDate);
         if ($val === '' || $val === '0000-00-00') {
             return null;
@@ -63,7 +63,7 @@ try {
         if (!$dt) {
             return null;
         }
-        return $dt->modify('last day of this month')->format('Y-m-d');
+        return $dt->format('Y-m-d');
     };
 
     $mapGender = static function (?string $rawGender): ?string {
@@ -151,6 +151,21 @@ try {
 
         fclose($stream);
         return $rows;
+    };
+
+    /** Datum posledního rankingu, který ORIS vydal nejpozději k danému dni. */
+    $findPublishedRanking = static function (string $rankingType, string $date) use ($fetchText): ?string {
+        // Vybírá se ze seznamu vydaných rankingů: export pro nevydané datum vrátí bez varování ten nejnovější.
+        $html = $fetchText(sprintf(
+            'https://oris.ceskyorientak.cz/Ranking?sport=1&gender=M&ranktype=%d',
+            ($rankingType === 'sprint') ? 8 : 2
+        ));
+        preg_match_all('/<option[^>]*value="(\d{4}-\d{2}-\d{2})"/i', $html, $found);
+        if ($found[1] === []) {
+            throw new RuntimeException('Nepodařilo se načíst seznam vydaných rankingů z ORISu.');
+        }
+        $published = array_filter($found[1], static fn (string $day): bool => $day <= $date);
+        return $published === [] ? null : max($published);
     };
 
     $autoImportSnapshot = static function (
@@ -252,14 +267,11 @@ try {
         ? (string) $dbEvent['ranking_type']
         : ((str_contains($discText, 'sprint') || str_contains($discText, 'temp')) ? 'sprint' : 'forest');
 
-    // Bez rozhodného data platí poslední konec měsíce před prvním termínem přihlášek (tak ho určuje i většina závodů
-    // v ORISu), případně před závodem. Pokud ten ranking ještě nevyšel, vrátí ORIS na stejný dotaz poslední vydaný.
-    $entryDate = substr((string) ($detailData['EntryDate1'] ?? ''), 0, 10);
-    $rankingBefore = ($entryDate !== '' && $entryDate !== '0000-00-00') ? $entryDate : $eventDate;
-
-    $decisionDate = $normalizeLastDayOfMonth((string) ($detailData['RankingDecisionDate'] ?? ''))
-        ?? ($dbEvent['ranking_decision_date'] ?? null)
-        ?? ($rankingBefore !== '' ? (new DateTimeImmutable($rankingBefore))->modify('last day of previous month')->format('Y-m-d') : null);
+    // Platí rozhodné datum z ORISu. Když chybí, bere se den před prvním termínem přihlášek, případně před závodem.
+    $entryDate = $normalizeDate((string) ($detailData['EntryDate1'] ?? ''));
+    $rankingBefore = $entryDate ?? $normalizeDate($eventDate);
+    $decisionDate = $normalizeDate((string) ($detailData['RankingDecisionDate'] ?? ''))
+        ?? ($rankingBefore !== null ? (new DateTimeImmutable($rankingBefore))->modify('-1 day')->format('Y-m-d') : null);
 
     $rawClasses = $detailData['Classes'] ?? [];
     $rankingClasses = [];
@@ -303,7 +315,12 @@ try {
     $entriesBySnapshotId = [];
     $autoImportedCount = 0;
 
+    $rankingDate = null;
     if ($decisionDate !== null && count($rankingClasses) > 0) {
+        $rankingDate = $findPublishedRanking($rankingType, $decisionDate);
+    }
+
+    if ($rankingDate !== null) {
         $snapStmt = $pdo->prepare('
             SELECT id, ranking_type, gender, decision_date, imported_at
             FROM ranking_snapshots
@@ -312,7 +329,7 @@ try {
         ');
         $snapStmt->execute([
             ':ranking_type'  => $rankingType,
-            ':decision_date' => $decisionDate,
+            ':decision_date' => $rankingDate,
         ]);
 
         foreach ($snapStmt->fetchAll() as $snap) {
@@ -321,14 +338,14 @@ try {
 
         foreach (array_keys($neededGenders) as $g) {
             if (isset($snapshotsByGender[$g])) {
-                // Pro nevydaný měsíc vrací ORIS předchozí ranking a nový se může chvíli dopočítávat.
-                // Data uložená do 10 dnů po rozhodném dni se proto obnovují, nejvýš jednou za 12 hodin.
+                // Čerstvě vydaný ranking se může ještě dopočítávat a dřív uložený mohl být předběžný.
+                // Data uložená do 10 dnů po datu rankingu se proto obnovují, nejvýš jednou za 12 hodin.
                 $importedAt = new DateTimeImmutable((string) $snapshotsByGender[$g]['imported_at']);
-                $settledAfter = (new DateTimeImmutable($decisionDate))->modify('+10 days')->format('Y-m-d');
+                $settledAfter = (new DateTimeImmutable($rankingDate))->modify('+10 days')->format('Y-m-d');
                 $isProvisional = $importedAt->format('Y-m-d') <= $settledAfter;
                 if ($isProvisional && time() - $importedAt->getTimestamp() > 43200) {
                     try {
-                        $refreshedSnap = $autoImportSnapshot($pdo, $rankingType, $g, $decisionDate);
+                        $refreshedSnap = $autoImportSnapshot($pdo, $rankingType, $g, $rankingDate);
                         if ($refreshedSnap !== null) {
                             $snapshotsByGender[$g] = $refreshedSnap;
                         }
@@ -337,7 +354,7 @@ try {
                     }
                 }
             } else {
-                $importedSnap = $autoImportSnapshot($pdo, $rankingType, $g, $decisionDate);
+                $importedSnap = $autoImportSnapshot($pdo, $rankingType, $g, $rankingDate);
                 if ($importedSnap !== null) {
                     $snapshotsByGender[$g] = $importedSnap;
                     $autoImportedCount++;
@@ -433,6 +450,7 @@ try {
             'event_date'    => $eventDate,
             'ranking_type'  => $rankingType,
             'decision_date' => $decisionDate,
+            'ranking_date' => $rankingDate,
         ],
         'snapshots_found'     => array_keys($snapshotsByGender),
         'auto_imported_count' => $autoImportedCount,

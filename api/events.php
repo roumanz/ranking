@@ -62,7 +62,7 @@ try {
         return is_array($decoded) ? $decoded : [];
     };
 
-    $normalizeLastDayOfMonth = static function (?string $rawDate): ?string {
+    $normalizeDate = static function (?string $rawDate): ?string {
         $val = trim((string) $rawDate);
         if ($val === '' || $val === '0000-00-00') {
             return null;
@@ -72,7 +72,7 @@ try {
         if (!$dt) {
             return null;
         }
-        return $dt->modify('last day of this month')->format('Y-m-d');
+        return $dt->format('Y-m-d');
     };
 
     $detectRankingType = static function (array $eventData, string $disciplineName): string {
@@ -83,7 +83,7 @@ try {
         return 'forest';
     };
 
-    $extractRankingInfoFromDetail = static function (array $detailData, string $disciplineName) use ($normalizeLastDayOfMonth, $detectRankingType): array {
+    $extractRankingInfoFromDetail = static function (array $detailData, string $disciplineName) use ($normalizeDate, $detectRankingType): array {
         $classes = $detailData['Classes'] ?? [];
         $hasRanking = 0;
 
@@ -103,7 +103,7 @@ try {
             }
         }
 
-        $decisionDate = $normalizeLastDayOfMonth((string) ($detailData['RankingDecisionDate'] ?? ''));
+        $decisionDate = $normalizeDate((string) ($detailData['RankingDecisionDate'] ?? ''));
         $rankingType = ($hasRanking === 1) ? $detectRankingType($detailData, $disciplineName) : null;
 
         return [
