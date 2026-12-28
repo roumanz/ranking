@@ -252,11 +252,14 @@ try {
         ? (string) $dbEvent['ranking_type']
         : ((str_contains($discText, 'sprint') || str_contains($discText, 'temp')) ? 'sprint' : 'forest');
 
+    // Bez rozhodného data platí poslední konec měsíce před prvním termínem přihlášek (tak ho určuje i většina závodů
+    // v ORISu), případně před závodem. Pokud ten ranking ještě nevyšel, vrátí ORIS na stejný dotaz poslední vydaný.
+    $entryDate = substr((string) ($detailData['EntryDate1'] ?? ''), 0, 10);
+    $rankingBefore = ($entryDate !== '' && $entryDate !== '0000-00-00') ? $entryDate : $eventDate;
+
     $decisionDate = $normalizeLastDayOfMonth((string) ($detailData['RankingDecisionDate'] ?? ''))
         ?? ($dbEvent['ranking_decision_date'] ?? null)
-        // Bez rozhodného data platí poslední ranking vydaný před závodem, tedy z konce předchozího měsíce.
-        // Pokud ještě nevyšel, vrátí ORIS na stejný dotaz poslední vydaný.
-        ?? ($eventDate !== '' ? (new DateTimeImmutable($eventDate))->modify('last day of previous month')->format('Y-m-d') : null);
+        ?? ($rankingBefore !== '' ? (new DateTimeImmutable($rankingBefore))->modify('last day of previous month')->format('Y-m-d') : null);
 
     $rawClasses = $detailData['Classes'] ?? [];
     $rankingClasses = [];
