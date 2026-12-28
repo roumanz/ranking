@@ -78,3 +78,8 @@ main { padding-block: 1.5rem 4rem; }
 .top4-row { background: #fff3b0; }
 .events-table .top4-row:hover { background: var(--zluta); }
 .top4-row td:first-child { box-shadow: inset 5px 0 var(--zluta); font-weight: 700; }
+
+@media (max-width: 760px) {
+  .status-text { flex-basis: 100%; margin-left: 0; }
+  .empty-cell { padding-inline: .85rem; text-align: left; }
+}
