@@ -254,7 +254,9 @@ try {
 
     $decisionDate = $normalizeLastDayOfMonth((string) ($detailData['RankingDecisionDate'] ?? ''))
         ?? ($dbEvent['ranking_decision_date'] ?? null)
-        ?? $normalizeLastDayOfMonth($eventDate);
+        // Bez rozhodného data platí poslední ranking vydaný před závodem, tedy z konce předchozího měsíce.
+        // Pokud ještě nevyšel, vrátí ORIS na stejný dotaz poslední vydaný.
+        ?? ($eventDate !== '' ? (new DateTimeImmutable($eventDate))->modify('last day of previous month')->format('Y-m-d') : null);
 
     $rawClasses = $detailData['Classes'] ?? [];
     $rankingClasses = [];
@@ -316,9 +318,11 @@ try {
 
         foreach (array_keys($neededGenders) as $g) {
             if (isset($snapshotsByGender[$g])) {
-                // Ranking uložený nejpozději v rozhodný den ještě nemusel být konečný. Obnoví se nejvýš jednou za 12 hodin.
+                // Pro nevydaný měsíc vrací ORIS předchozí ranking a nový se může chvíli dopočítávat.
+                // Data uložená do 10 dnů po rozhodném dni se proto obnovují, nejvýš jednou za 12 hodin.
                 $importedAt = new DateTimeImmutable((string) $snapshotsByGender[$g]['imported_at']);
-                $isProvisional = $importedAt->format('Y-m-d') <= $decisionDate;
+                $settledAfter = (new DateTimeImmutable($decisionDate))->modify('+10 days')->format('Y-m-d');
+                $isProvisional = $importedAt->format('Y-m-d') <= $settledAfter;
                 if ($isProvisional && time() - $importedAt->getTimestamp() > 43200) {
                     try {
                         $refreshedSnap = $autoImportSnapshot($pdo, $rankingType, $g, $decisionDate);
