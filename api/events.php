@@ -27,6 +27,16 @@ try {
     $dateFrom = $today->modify('-31 days')->format('Y-m-d');
     $dateTo = $today->modify('+31 days')->format('Y-m-d');
 
+    // Volitelně celý jeden měsíc, například ?month=2026-09. Rozsah je omezený, aby nešlo zahltit ORIS.
+    $month = trim((string) ($_GET['month'] ?? ''));
+    if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
+        $firstDay = new DateTimeImmutable($month . '-01');
+        if ($firstDay >= $today->modify('first day of -13 months') && $firstDay <= $today->modify('first day of +12 months')) {
+            $dateFrom = $firstDay->format('Y-m-d');
+            $dateTo = $firstDay->modify('last day of this month')->format('Y-m-d');
+        }
+    }
+
     $hasRankingFilter = isset($_GET['has_ranking']) && in_array((string) $_GET['has_ranking'], ['1', 'true'], true);
     $rankingTypeFilter = strtolower(trim((string) ($_GET['ranking_type'] ?? '')));
     if (!in_array($rankingTypeFilter, ['forest', 'sprint'], true)) {
@@ -206,7 +216,7 @@ try {
 
     // Kontrola stáří seznamu závodů (1 hodina)
     $allRangeStmt = $pdo->prepare("
-        SELECT oris_id, discipline_name, has_ranking, ranking_decision_date, detail_synced_at, updated_at
+        SELECT oris_id, event_date, discipline_name, has_ranking, ranking_decision_date, detail_synced_at, updated_at
         FROM oris_events
         WHERE event_date BETWEEN :date_from AND :date_to
           AND (sport_id = '1' OR UPPER(sport_name) = 'OB')
@@ -349,16 +359,25 @@ try {
     ');
 
     $syncedDetailsCount = 0;
+    $pendingDetailsCount = 0;
+    $detailDeadline = microtime(true) + 12; // s; zbytek si stránka vyžádá dalším dotazem
+    $settledBefore = $today->modify('-31 days')->format('Y-m-d');
     foreach ($rangeRows as $row) {
         $needDetail = empty($row['detail_synced_at']);
         if (!$needDetail && !empty($row['detail_synced_at'])) {
             $age = time() - (new DateTimeImmutable((string) $row['detail_synced_at']))->getTimestamp();
-            if ($age > 86400) {
+            // U závodů starších než měsíc se už ranking nemění, jednou stažený detail stačí.
+            if ($age > 86400 && (string) $row['event_date'] >= $settledBefore) {
                 $needDetail = true;
             }
         }
 
         if (!$needDetail) {
+            continue;
+        }
+
+        if (microtime(true) > $detailDeadline) {
+            $pendingDetailsCount++;
             continue;
         }
 
@@ -389,6 +408,7 @@ try {
         'dateTo' => $dateTo,
         'count' => count($events),
         'syncedDetails' => $syncedDetailsCount,
+        'pendingDetails' => $pendingDetailsCount,
         'events' => $events,
     ], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {

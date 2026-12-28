@@ -3,9 +3,12 @@ const searchInput = document.getElementById('searchInput');
 const onlyRankingCheckbox = document.getElementById('onlyRankingCheckbox');
 const rankingTypeFilter = document.getElementById('rankingTypeFilter');
 const statusText = document.getElementById('statusText');
+const monthFilter = document.getElementById('monthFilter');
 
 let allEvents = [];
 let detailContainer = null;
+let loadId = 0;
+let loadedRange = '';
 
 const SPORT_LABELS = {
   1: 'OB',
@@ -40,30 +43,18 @@ function formatGenderLabel(gender) {
   return '—';
 }
 
+/** Závod má aspoň jednu kategorii započítávanou do rankingu. Zjišťuje to server z ORISu. */
 function isRankingEvent(ev) {
-  const levelCode = String(ev.level_code ?? '').trim().toUpperCase();
-  const levelName = String(ev.level_name ?? '').trim().toLowerCase();
-  const discName = String(ev.discipline_name ?? '').trim().toLowerCase();
-  const name = String(ev.name ?? '').trim().toLowerCase();
+  return Number(ev.has_ranking) === 1;
+}
 
-  if (
-    levelCode === 'SEM' ||
-    levelName.includes('seminář') ||
-    levelName.includes('školení') ||
-    levelName.includes('workshop')
-  ) {
-    return false;
-  }
-  if (
-    discName === 'sem' ||
-    name.startsWith('metodický seminář') ||
-    name.startsWith('školení ') ||
-    name.startsWith('workshop ')
-  ) {
-    return false;
-  }
+function formatDate(iso) {
+  return String(iso ?? '').split('-').reverse().map(Number).join('. ');
+}
 
-  return true;
+function pluralEvents(n) {
+  if (n === 1) return '1 závod';
+  return `${n} ${n >= 2 && n <= 4 ? 'závody' : 'závodů'}`;
 }
 
 function parseCoef(val) {
@@ -317,8 +308,7 @@ function applyFilter() {
 
   if (selectedType !== 'all') {
     list = list.filter((ev) => {
-      const rType = String(ev.ranking_type ?? ev.discipline_name ?? '').toLowerCase();
-      return rType.includes(selectedType);
+      return ev.ranking_type === selectedType;
     });
   }
 
@@ -344,31 +334,53 @@ function applyFilter() {
   }
 
   renderEvents(list);
+  if (statusText) {
+    statusText.textContent = `${pluralEvents(list.length)}, ${loadedRange}`;
+  }
+}
+
+function fillMonths() {
+  if (!monthFilter) return;
+  const now = new Date();
+  for (let shift = 6; shift >= -12; shift -= 1) {
+    const d = new Date(now.getFullYear(), now.getMonth() + shift, 1);
+    const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    monthFilter.append(new Option(d.toLocaleDateString('cs-CZ', { month: 'long', year: 'numeric' }), value));
+  }
 }
 
 async function loadEvents() {
+  const thisLoad = ++loadId;
+  const month = monthFilter?.value ?? '';
+  const url = month ? `api/events.php?month=${encodeURIComponent(month)}` : 'api/events.php';
   if (statusText) {
     statusText.textContent = 'Načítám závody...';
   }
 
   try {
-    const response = await fetch('api/events.php');
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
+    // Měsíc otevřený poprvé stahuje server z ORISu po částech, proto se ptáme opakovaně.
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
 
-    const data = await response.json();
-    if (data.error) {
-      throw new Error(data.error);
-    }
+      const data = await response.json();
+      if (thisLoad !== loadId) return; // mezitím uživatel zvolil jiný měsíc
+      if (data.error) {
+        throw new Error(data.error);
+      }
 
-    allEvents = Array.isArray(data.events) ? data.events : [];
-    const rankingCount = allEvents.filter(isRankingEvent).length;
-    if (statusText) {
-      statusText.textContent = `Zobrazeno ${rankingCount} rankingových závodů (${data.dateFrom} až ${data.dateTo})`;
+      allEvents = Array.isArray(data.events) ? data.events : [];
+      loadedRange = `${formatDate(data.dateFrom)} až ${formatDate(data.dateTo)}`;
+      applyFilter();
+      if (!data.pendingDetails) break;
+      if (statusText) {
+        statusText.textContent += `, zjišťuji ranking u dalších ${data.pendingDetails}...`;
+      }
     }
-    applyFilter();
   } catch (err) {
+    if (thisLoad !== loadId) return;
     if (statusText) {
       statusText.textContent = 'Chyba při načítání';
     }
@@ -381,5 +393,7 @@ async function loadEvents() {
 searchInput?.addEventListener('input', applyFilter);
 onlyRankingCheckbox?.addEventListener('change', applyFilter);
 rankingTypeFilter?.addEventListener('change', applyFilter);
+monthFilter?.addEventListener('change', loadEvents);
 
+fillMonths();
 loadEvents();

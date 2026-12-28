@@ -315,7 +315,21 @@ try {
         }
 
         foreach (array_keys($neededGenders) as $g) {
-            if (!isset($snapshotsByGender[$g])) {
+            if (isset($snapshotsByGender[$g])) {
+                // Ranking uložený nejpozději v rozhodný den ještě nemusel být konečný. Obnoví se nejvýš jednou za 12 hodin.
+                $importedAt = new DateTimeImmutable((string) $snapshotsByGender[$g]['imported_at']);
+                $isProvisional = $importedAt->format('Y-m-d') <= $decisionDate;
+                if ($isProvisional && time() - $importedAt->getTimestamp() > 43200) {
+                    try {
+                        $refreshedSnap = $autoImportSnapshot($pdo, $rankingType, $g, $decisionDate);
+                        if ($refreshedSnap !== null) {
+                            $snapshotsByGender[$g] = $refreshedSnap;
+                        }
+                    } catch (Throwable $refreshError) {
+                        error_log('Obnova rankingu se nepovedla: ' . $refreshError->getMessage()); // zůstanou uložená data
+                    }
+                }
+            } else {
                 $importedSnap = $autoImportSnapshot($pdo, $rankingType, $g, $decisionDate);
                 if ($importedSnap !== null) {
                     $snapshotsByGender[$g] = $importedSnap;

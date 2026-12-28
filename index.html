@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Přehled rankingu závodníků</title>
-  <link rel="stylesheet" href="css/style.css?v=21" />
+  <link rel="stylesheet" href="css/style.css?v=22" />
 </head>
 <body>
   <header class="site-header">
     <div class="container header-inner">
       <div>
         <h1>Přehled rankingu závodníků</h1>
-        <p class="subtitle">Závody OB v rozmezí měsíc zpět až měsíc dopředu · podklady pro výpočet rankingu</p>
+        <p class="subtitle">Přihlášení na závody OB seřazení podle rankingu</p>
       </div>
     </div>
   </header>
@@ -28,9 +28,12 @@
         <input id="onlyRankingCheckbox" type="checkbox" checked />
         Pouze rankingové závody
       </label>
+      <select id="monthFilter" class="select-input" aria-label="Období">
+        <option value="">Měsíc zpět a dopředu</option>
+      </select>
       <select id="rankingTypeFilter" class="select-input" aria-label="Typ rankingu">
         <option value="all">Všechny typy rankingu</option>
-        <option value="les">Les</option>
+        <option value="forest">Les</option>
         <option value="sprint">Sprint</option>
       </select>
       <span id="statusText" class="status-text">Načítám závody...</span>
@@ -59,6 +62,6 @@
     </div>
   </main>
 
-  <script type="module" src="js/app.js?v=21"></script>
+  <script type="module" src="js/app.js?v=22"></script>
 </body>
 </html>
