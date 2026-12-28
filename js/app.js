@@ -8,6 +8,7 @@ const monthFilter = document.getElementById('monthFilter');
 let allEvents = [];
 let detailContainer = null;
 let loadId = 0;
+let detailLoadId = 0;
 let loadedRange = '';
 
 const SPORT_LABELS = {
@@ -213,6 +214,7 @@ function renderEventDetail(data) {
 async function openEventDetail(eventId) {
   const id = Number(eventId);
   if (!id) return;
+  const thisDetail = ++detailLoadId;
 
   const panel = ensureDetailContainer();
   panel.innerHTML = `
@@ -225,11 +227,13 @@ async function openEventDetail(eventId) {
   try {
     const response = await fetch(`api/event_ranking.php?event_id=${encodeURIComponent(id)}`);
     const data = await response.json();
+    if (thisDetail !== detailLoadId) return;
     if (!response.ok || data.error) {
       throw new Error(data.error || `HTTP ${response.status}`);
     }
     renderEventDetail(data);
   } catch (err) {
+    if (thisDetail !== detailLoadId) return;
     panel.innerHTML = `
       <div class="detail-panel error">
         Chyba při načítání detailu rankingu: ${escapeHtml(err.message)}
