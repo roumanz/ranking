@@ -412,8 +412,10 @@ try {
         'events' => $events,
     ], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
+    error_log('Ranking: ' . $e->getMessage());
     http_response_code(500);
     echo json_encode([
-        'error' => $e->getMessage(),
+        // Hlášky databáze a PHP obsahují údaje o serveru, ven jdou jen ty napsané pro návštěvníka.
+        'error' => get_class($e) === RuntimeException::class ? $e->getMessage() : 'Chyba serveru, zkuste to prosím později.',
     ], JSON_UNESCAPED_UNICODE);
 }

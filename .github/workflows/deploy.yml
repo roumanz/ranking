@@ -4,16 +4,49 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: deploy
 
 jobs:
   ftp-deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Kontrola PHP
         run: find . -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      # Přihlášení k databázi není v repozitáři, config/db.php vzniká až tady ze secretů.
+      - name: Nastavení databáze
+        env:
+          DB_HOST: md432.wedos.net
+          DB_NAME: d31903_ranking
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASS: ${{ secrets.DB_PASS }}
+        run: |
+          php -r '
+            foreach (["DB_USER", "DB_PASS"] as $name) {
+                if ((string) getenv($name) === "") {
+                    echo "::error::Chybí secret $name.\n";
+                    exit(1);
+                }
+            }
+            $config = [
+                "host" => getenv("DB_HOST"),
+                "dbname" => getenv("DB_NAME"),
+                "user" => getenv("DB_USER"),
+                "pass" => getenv("DB_PASS"),
+                "charset" => "utf8mb4",
+            ];
+            file_put_contents("config/db.php", "<?php\nreturn " . var_export($config, true) . ";\n");
+          '
 
       - name: FTP Deploy
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
@@ -28,3 +61,6 @@ jobs:
             **/.git*/**
             **/.github/**
             README.md
+            LICENSE
+            schema.sql
+            config/db.example.php
