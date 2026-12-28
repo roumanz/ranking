@@ -1,3 +1,9 @@
+# Soubory začínající tečkou (třeba stav nasazení s otisky souborů) nejsou pro veřejnost.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule (^|/)\. - [F]
+</IfModule>
+
 <IfModule mod_headers.c>
   <FilesMatch "\.(html|htm)$">
     Header set Cache-Control "no-cache, no-store, must-revalidate"
