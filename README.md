@@ -22,6 +22,10 @@ Potřebujete PHP 8.1+ s `pdo_mysql`, `curl` a `mbstring` a databázi MySQL nebo 
 
 Každá změna ve větvi `main` se přes GitHub Actions nahraje na hosting. Repozitář k tomu potřebuje secrety `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD`, `FTP_SERVER_DIR`, `DB_USER` a `DB_PASS`. Adresa a název databáze jsou v `.github/workflows/deploy.yml`.
 
+## Změny
+
+Co kdy přibylo, je v [CHANGELOG.md](CHANGELOG.md).
+
 ## Licence
 
 [MIT](LICENSE). Data o závodech a rankingu patří ORISu.
